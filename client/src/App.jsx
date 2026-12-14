@@ -15,6 +15,7 @@ import FinanceView from './components/FinanceView.jsx';
 import AuditChaosView from './components/AuditChaosView.jsx';
 import QuickCreateBar from './components/QuickCreateBar.jsx';
 import RelateStatsBanner from './components/RelateStatsBanner.jsx';
+import QnxAnalyzerPanel from './components/QnxAnalyzerPanel.jsx';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -373,6 +374,7 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'operations' && <QnxAnalyzerPanel />}
         {activeTab === 'operations' && (
           <InventoryOpsView
             inventory={inventory}

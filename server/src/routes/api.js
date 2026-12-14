@@ -1,6 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import { QNX_SAMPLES, analyzeQnxArtifact } from '../services/qnxAnalyzerService.js';
 import {
   AgentLog,
   Approval,
@@ -1125,6 +1126,28 @@ router.post('/admin/toggle-llm', requireAuth, requirePermission('admin:toggle_ll
     status: 'info',
   });
   res.json({ llmEnabled: cfg.llmEnabled, llmActive: active });
+});
+
+// ── QNX 8.0 Host-Based Developer Tooling & Analyzer ─────────────────────────
+router.get('/qnx/samples', requireAuth, (req, res) => {
+  res.json({ qnxVersion: '8.0.0', samples: QNX_SAMPLES });
+});
+
+router.post('/qnx/analyze', requireAuth, (req, res) => {
+  try {
+    const schema = z.object({
+      type: z.enum(['slog2info', 'pidin', 'buildfile', 'qcc']),
+      content: z.string().min(1).max(200000),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid QNX artifact payload', details: parsed.error.flatten() });
+    }
+    const analysis = analyzeQnxArtifact(parsed.data.type, parsed.data.content);
+    return res.json({ qnxVersion: '8.0.0', analysis });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
 });
 
 export default router;
