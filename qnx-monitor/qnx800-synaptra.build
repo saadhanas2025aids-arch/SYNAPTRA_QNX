@@ -1,0 +1,16 @@
+[virtual=x86_64,bios] boot = {
+    startup-x86 -v
+    PATH=/proc/boot:/bin:/sbin:/usr/bin:/usr/sbin
+    LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll
+    procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    display_msg "Booting SYNAPTRA QNX 8.0 Autonomous Fleet Monitor..."
+    slogger2 -s 4096
+    io-sock -d wm
+    /opt/synaptra_qnx_monitor 10.0.2.2 5050
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+/opt/synaptra_qnx_monitor = build/synaptra_qnx_monitor

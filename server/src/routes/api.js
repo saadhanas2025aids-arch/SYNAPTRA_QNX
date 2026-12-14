@@ -3,6 +3,13 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { QNX_SAMPLES, analyzeQnxArtifact } from '../services/qnxAnalyzerService.js';
 import {
+  DEFAULT_THRESHOLDS,
+  approveVehicleIncident,
+  getQnxFleetOverview,
+  importRecordedDataset,
+  ingestVehicleTelemetry,
+} from '../services/qnxFleetService.js';
+import {
   AgentLog,
   Approval,
   BOM,
@@ -1147,6 +1154,77 @@ router.post('/qnx/analyze', requireAuth, (req, res) => {
     return res.json({ qnxVersion: '8.0.0', analysis });
   } catch (err) {
     return res.status(400).json({ error: err.message });
+  }
+});
+
+// ── QNX Fleet Intelligence & Multi-Agent Incident Response ──────────────────
+router.get('/qnx/fleet/overview', requireAuth, async (req, res) => {
+  try {
+    const overview = await getQnxFleetOverview();
+    return res.json({
+      ...overview,
+      thresholds: DEFAULT_THRESHOLDS,
+      qnxRuntime: {
+        targetOs: 'QNX 8.0 (QNX Neutrino RTOS)',
+        qnxSdkInstalledLocally: false,
+        qemuVerified: false,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/qnx/telemetry', async (req, res) => {
+  try {
+    const schema = z.object({
+      vehicleId: z.string().min(1),
+      engineTempC: z.number().min(-40).max(250),
+      batteryVoltageV: z.number().min(0).max(60),
+      oilPressureKpa: z.number().min(0).max(1500),
+      vibrationMms: z.number().min(0).max(100),
+      engineRpm: z.number().min(0).max(15000).optional(),
+      source: z.enum(['LIVE_SENSOR', 'RECORDED_DATASET', 'SIMULATED']).optional(),
+      provenance: z.string().optional(),
+      qnxRuntime: z.string().optional(),
+      timestamp: z.string().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid telemetry payload', details: parsed.error.flatten() });
+    }
+    const result = await ingestVehicleTelemetry(parsed.data);
+    return res.status(201).json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+router.post('/qnx/datasets/import', requireAuth, async (req, res) => {
+  try {
+    const schema = z.object({
+      datasetName: z.string().min(1).default('Recorded Telemetry Dataset'),
+      records: z.array(z.any()).min(1).max(200),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid dataset payload' });
+    }
+    const results = await importRecordedDataset(parsed.data.records, parsed.data.datasetName);
+    return res.status(201).json({ importedCount: results.length, results });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+router.post('/qnx/incidents/:incidentId/approve', requireAuth, async (req, res) => {
+  try {
+    const decision = req.body?.decision === 'REJECT' ? 'REJECT' : 'APPROVE';
+    const actor = req.user?.name || req.user?.email || 'Manager';
+    const updated = await approveVehicleIncident(req.params.incidentId, decision, actor);
+    return res.json({ incident: updated });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message });
   }
 });
 

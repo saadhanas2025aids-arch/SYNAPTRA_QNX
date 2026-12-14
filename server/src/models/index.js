@@ -443,3 +443,52 @@ const graphSyncOutboxSchema = new Schema(
 );
 
 export const GraphSyncOutbox = createHybridModel('GraphSyncOutbox', mongoose.model('GraphSyncOutbox', graphSyncOutboxSchema));
+
+const vehicleTelemetrySchema = new mongoose.Schema(
+  {
+    vehicleId: { type: String, required: true, index: true },
+    timestamp: { type: Date, default: Date.now, index: true },
+    engineTempC: { type: Number, required: true },
+    batteryVoltageV: { type: Number, required: true },
+    oilPressureKpa: { type: Number, required: true },
+    vibrationMms: { type: Number, required: true },
+    engineRpm: { type: Number, default: 1800 },
+    source: { type: String, enum: ['LIVE_SENSOR', 'RECORDED_DATASET', 'SIMULATED'], default: 'SIMULATED' },
+    provenance: { type: String, default: '' },
+    qnxRuntime: { type: String, default: 'QNX_8_0' },
+    severity: { type: String, enum: ['NORMAL', 'WARNING', 'CRITICAL'], default: 'NORMAL' },
+    abnormalParam: { type: String, default: 'none' },
+    detectionMethod: { type: String, default: 'CONFIGURABLE_THRESHOLD' },
+  },
+  { timestamps: true }
+);
+
+export const VehicleTelemetry = createHybridModel('VehicleTelemetry', mongoose.model('VehicleTelemetry', vehicleTelemetrySchema));
+
+const vehicleIncidentSchema = new mongoose.Schema(
+  {
+    incidentId: { type: String, unique: true, required: true },
+    vehicleId: { type: String, required: true, index: true },
+    timestamp: { type: Date, default: Date.now },
+    severity: { type: String, enum: ['NORMAL', 'WARNING', 'CRITICAL'], required: true },
+    abnormalParam: { type: String, required: true },
+    sensorValues: { type: mongoose.Schema.Types.Mixed, default: {} },
+    source: { type: String, enum: ['LIVE_SENSOR', 'RECORDED_DATASET', 'SIMULATED'], default: 'SIMULATED' },
+    detectionMethod: { type: String, default: 'CONFIGURABLE_THRESHOLD' },
+    description: { type: String, required: true },
+    agentResponses: {
+      operations: { type: mongoose.Schema.Types.Mixed, default: null },
+      inventory: { type: mongoose.Schema.Types.Mixed, default: null },
+      procurement: { type: mongoose.Schema.Types.Mixed, default: null },
+      transport: { type: mongoose.Schema.Types.Mixed, default: null },
+      finance: { type: mongoose.Schema.Types.Mixed, default: null },
+      orchestrator: { type: mongoose.Schema.Types.Mixed, default: null },
+    },
+    approvalStatus: { type: String, enum: ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'NOT_REQUIRED'], default: 'PENDING_APPROVAL' },
+    approvedBy: { type: String, default: '' },
+    approvedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+export const VehicleIncident = createHybridModel('VehicleIncident', mongoose.model('VehicleIncident', vehicleIncidentSchema));
